@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRAPES SPS - Vital Telemetry & PNG Archive</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #06090f;
+      --panel-bg: #0a0f18;
+      --border-color: #1e293b;
+      --green-mass: #2ee65b;
+      --cyan-loss: #38bdf8;
+      --purple-hum: #e879f9;
+      --yellow-temp: #facc15;
+      --ctrl-hum: #2dd4bf;
+      --ctrl-temp: #fb923c;
+      --muted-text: #94a3b8;
+      --white-text: #f8fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: var(--white-text);
+      font-family: Consolas, "Courier New", monospace;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Top Status Bar */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      background: #0b1220;
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 12px;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-badge {
+      background: #0284c7;
+      color: #fff;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 3px;
+    }
+
+    #topStatusBanner {
+      background: #0e7490;
+      color: #fff;
+      font-weight: bold;
+      padding: 4px 12px;
+      border-radius: 3px;
+      letter-spacing: 0.5px;
+    }
+
+    .status-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted-text);
+      flex-wrap: wrap;
+    }
+
+    .status-online {
+      color: #4ade80;
+      font-weight: bold;
+    }
+
+    .status-offline {
+      color: #f87171;
+      font-weight: bold;
+    }
+
+    /* Experiment Control Deck */
+    #grapesControlDeck {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #0b1220;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px 16px;
+      margin: 8px 12px 4px;
+    }
+
+    /* Sub-header Experiment Metadata */
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 14px;
+      background: #080d16;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 12px;
+    }
+
+    .meta-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .meta-bar select {
+      background: #0f172a;
+      color: #38bdf8;
+      border: 1px solid #334155;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: inherit;
+      font-weight: bold;
+    }
+
+    /* 6-Panel Monitor Grid */
+    .monitor-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 4px 10px;
+      flex: 1;
+    }
+
+    .sensor-card {
+      display: grid;
+      grid-template-columns: 1fr 165px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      min-height: 112px;
+      overflow: hidden;
+    }
+
+    .wave-box {
+      position: relative;
+      width: 100%;
+      height: 112px;
+      border-right: 1px solid var(--border-color);
+    }
+
+    .wave-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .wave-title {
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .wave-sub {
+      color: var(--muted-text);
+      font-weight: normal;
+      margin-left: 6px;
+      font-size: 11px;
+    }
+
+    .no-signal-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 12px;
+      letter-spacing: 1px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .readout-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: #070b12;
+    }
+
+    .readout-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .readout-value {
+      font-size: 32px;
+      font-weight: bold;
+      text-align: center;
+      line-height: 1.1;
+      margin: 2px 0;
+    }
+
+    .readout-footer {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      font-size: 11px;
+      color: var(--muted-text);
+      line-height: 1.3;
+    }
+
+    /* Bottom Softkeys Bar */
+    .softkeys-bar {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+      padding: 8px 10px;
+      background: #070b12;
+      border-top: 1px solid var(--border-color);
+    }
+
+    @media (max-width: 900px) {
+      .softkeys-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .sensor-card {
+        grid-template-columns: 1fr 130px;
+      }
+    }
+
+    .softkey {
+      background: #162032;
+      color: #e2e8f0;
+      border: 1px solid #283548;
+      border-radius: 4px;
+      padding: 10px 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s;
+    }
+
+    .softkey:hover {
+      background: #1e2d47;
+    }
+
+    .softkey.active {
+      background: #eab308;
+      color: #090d16;
+      border-color: #facc15;
+    }
+
+    .softkey-demo {
+      background: #4338ca;
+      border-color: #6366f1;
+    }
+
+    .softkey-demo.running {
+      background: #dc2626;
+      border-color: #ef4444;
+    }
+
+    .softkey-png {
+      background: #0d9488;
+      border-color: #14b8a6;
+    }
+
+    .softkey-cloud {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    /* Modals */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+
+    .modal-content {
+      background: #0b1220;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 1100px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .gallery-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 16px;
+      background: #080d16;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .tab-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+    }
+
+    #pngGridContainer {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+      padding: 16px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Status Bar -->
+  <header class="top-bar">
+    <div class="top-left">
+      <span class="brand-badge">SPS</span>
+      <span id="topStatusBanner">STANDBY | WAITING FOR ESP32 CONNECTION</span>
+      <div class="status-metrics">
+        <span id="cloudStatusText">CLOUD: ONLINE</span>
+        <span>|</span>
+        <span id="espConnBadge" class="status-offline">ESP32: DISCONNECTED</span>
+        <span>|</span>
+        <span id="pngCountBanner">PNG ARCHIVE: 0 / 85</span>
+        <span>|</span>
+        <span id="espQueueText">QUEUE: --</span>
+      </div>
+    </div>
+    <div id="topClockDisplay" style="font-size: 16px; font-weight: bold; color: #e2e8f0;">00:00:00</div>
+  </header>
+
+  <!-- Experiment Timer & Control Deck -->
+  <section id="grapesControlDeck">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <div>
+        <div style="font-size:11px; color:#94a3b8; letter-spacing:1px;">EXPERIMENT TIMER (60H TARGET)</div>
+        <div id="uiStopwatchDisplay" style="font-size:26px; font-weight:bold; color:#38bdf8; letter-spacing:2px;">00:00:00</div>
+      </div>
+      <span id="uiTimerStatePill" style="padding:4px 10px; border-radius:4px; font-size:12px; font-weight:bold; background:#1e293b; color:#94a3b8;">
+        READY
+      </span>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+      <button id="btnStartResume" type="button" onclick="handleStartOrResumeClick()" style="background:#16a34a; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-family:inherit; font-weight:bold; font-size:13px; cursor:pointer;">
+        ▶ START
+      </button>
+      <button id="btnPauseExp" type="button" onclick="handlePauseClick()" style="background:#d97706; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-family:inherit; font-weight:bold; font-size:13px; cursor:pointer;">
+        ⏸ PAUSE
+      </button>
+      <button id="btnResetExp" type="button" onclick="handleResetClick()" style="background:#dc2626; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-family:inherit; font-weight:bold; font-size:13px; cursor:pointer;">
+        ↺ RESET
+      </button>
+      <button id="btnTareScale" type="button" onclick="sendEspCommand('TARE', '')" style="background:#0f766e; color:#fff; border:none; padding:8px 14px; border-radius:4px; font-family:inherit; font-weight:bold; font-size:13px; cursor:pointer;">
+        ⚖ TARE 0g
+      </button>
+    </div>
+  </section>
+
+  <!-- Experiment Metadata Bar -->
+  <div class="meta-bar">
+    <div class="meta-group">
+      <div>EXP: <select id="expSelector" onchange="onExperimentChanged()"><option value="">NO DATA (ESP32 OFFLINE)</option></select></div>
+      <div>MODE: <span id="metaMode">---</span></div>
+      <div>BLOCK: <span id="metaBlock">--/12 (--.-h / 60.0h)</span></div>
+      <div>VIEW: <span id="metaPeriod" style="color:#facc15; font-weight:bold;">LIVE STREAM</span></div>
+    </div>
+    <div id="tgSyncBadge" style="color:var(--muted-text); font-weight:bold;">ESP32: STANDBY</div>
+  </div>
+
+  <!-- 6 Ordered Telemetry Panels -->
+  <main class="monitor-grid">
+
+    <!-- 1. MASS -->
+    <div class="sensor-card" id="cardMass">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--green-mass);">MASS <span class="wave-sub">grams (HX711 Load Cell)</span></div>
+        <div id="noSignalMass" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasMass"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--green-mass);"><span>MASS</span><span>g</span></div>
+        <div class="readout-value" id="valMass" style="color:var(--green-mass);">---</div>
+        <div class="readout-footer">
+          <span id="valInitMass">INIT: ---</span>
+          <span>MIN: ---</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. MASS LOSS -->
+    <div class="sensor-card" id="cardLoss">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--cyan-loss);">MASS LOSS <span class="wave-sub">% (12x5H + 4x15H + 60H Final PNG)</span></div>
+        <div id="noSignalLoss" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasLoss"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--cyan-loss);"><span>LOSS %</span><span>%</span></div>
+        <div class="readout-value" id="valLoss" style="color:var(--cyan-loss);">---</div>
+        <div class="readout-footer">
+          <span>MAX: 100</span>
+          <span id="valLossGrams">--- g</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. SMART BOX — FACTOR 1: HUMIDITY -->
+    <div class="sensor-card" id="cardSmartHumidity">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--purple-hum);">SMART BOX — FACTOR 1: HUMIDITY <span class="wave-sub">%RH (12x5H + 4x15H + 60H Final PNG)</span></div>
+        <div id="noSignalHumidity" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasHumidity"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--purple-hum);"><span>RH %</span><span>%RH</span></div>
+        <div class="readout-value" id="valHumidity" style="color:var(--purple-hum);">---</div>
+        <div class="readout-footer">
+          <span>HI: 100</span>
+          <span id="valBlockRight">BLK --/12</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. SMART BOX — FACTOR 2: TEMPERATURE -->
+    <div class="sensor-card" id="cardSmartTemp">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--yellow-temp);">SMART BOX — FACTOR 2: TEMPERATURE <span class="wave-sub">°C (12x5H + 4x15H + 60H Final PNG)</span></div>
+        <div id="noSignalTemp" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasTemp"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--yellow-temp);"><span>TEMP °C</span><span>°C</span></div>
+        <div class="readout-value" id="valTemp" style="color:var(--yellow-temp);">---</div>
+        <div class="readout-footer">
+          <span>HI: 65</span>
+          <span>LO: 15</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. CONTROL BOX — FACTOR 1: HUMIDITY -->
+    <div class="sensor-card" id="cardCtrlHumidity">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--ctrl-hum);">CONTROL BOX — FACTOR 1: HUMIDITY <span class="wave-sub">%RH (12x5H + 4x15H + 60H Final PNG)</span></div>
+        <div id="noSignalCtrlHumidity" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasCtrlHumidity"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--ctrl-hum);"><span>RH %</span><span>%RH</span></div>
+        <div class="readout-value" id="valCtrlHumidity" style="color:var(--ctrl-hum);">---</div>
+        <div class="readout-footer">
+          <span>HI: 100</span>
+          <span>CTRL BOX</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. CONTROL BOX — FACTOR 2: TEMPERATURE -->
+    <div class="sensor-card" id="cardCtrlTemp">
+      <div class="wave-box">
+        <div class="wave-title" style="color:var(--ctrl-temp);">CONTROL BOX — FACTOR 2: TEMPERATURE <span class="wave-sub">°C (12x5H + 4x15H + 60H Final PNG)</span></div>
+        <div id="noSignalCtrlTemp" class="no-signal-overlay">NO SENSOR SIGNAL — ESP32 DISCONNECTED</div>
+        <canvas id="canvasCtrlTemp"></canvas>
+      </div>
+      <div class="readout-box">
+        <div class="readout-header" style="color:var(--ctrl-temp);"><span>TEMP °C</span><span>°C</span></div>
+        <div class="readout-value" id="valCtrlTemp" style="color:var(--ctrl-temp);">---</div>
+        <div class="readout-footer">
+          <span>HI: 65</span>
+          <span>LO: 15</span>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Control Softkeys -->
+  <footer class="softkeys-bar">
+    <button type="button" class="softkey active" data-period="LIVE" onclick="setGraphPeriod('LIVE', this)">LIVE</button>
+    <button type="button" class="softkey" data-period="5H" onclick="setGraphPeriod('5H', this)">5 HOURS</button>
+    <button type="button" class="softkey" data-period="15H" onclick="setGraphPeriod('15H', this)">15 HOURS</button>
+    <button type="button" class="softkey" data-period="60H" onclick="setGraphPeriod('60H', this)">60 HOURS</button>
+    <button type="button" class="softkey softkey-demo" id="btnDemoLive" onclick="toggleLiveSimulation()">DEMO LIVE</button>
+    <button type="button" class="softkey softkey-png" id="btnPngCharts" onclick="openPngGalleryModal()">PNG CHARTS (0/85)</button>
+    <button type="button" class="softkey" onclick="downloadAllPngsZip()">SAVE PNG ZIP</button>
+    <button type="button" class="softkey" onclick="exportCsvData()">EXPORT CSV</button>
+    <button type="button" class="softkey softkey-cloud" id="btnCloudUrl" onclick="openSettingsModal()">CLOUD URL</button>
+  </footer>
+
+  <!-- PNG Archive Gallery Modal -->
+  <div id="pngModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span id="pngModalTitle" style="color:#38bdf8; font-weight:bold; font-size:14px;">PNG Archive (0 / 85 Saved PNG Graphs)</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" onclick="downloadAllPngsZip()" style="background:#0d9488; color:#fff; border:none; padding:6px 12px; border-radius:4px; font-family:inherit; font-weight:bold; cursor:pointer;">⬇ DOWNLOAD ZIP</button>
+          <button type="button" onclick="closePngGalleryModal()" style="background:#dc2626; color:#fff; border:none; padding:6px 14px; border-radius:4px; font-family:inherit; font-weight:bold; cursor:pointer;">CLOSE ✕</button>
+        </div>
+      </div>
+      <div class="gallery-tabs">
+        <button type="button" class="tab-btn active" onclick="filterPngGallery('ALL', this)">ALL (85)</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('BLOCK_5H', this)">5H BLOCKS (60)</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('WINDOW_15H', this)">15H WINDOWS (20)</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('FINAL_60H', this)">FINAL 60H (5)</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('MassLoss', this)">MASS LOSS</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('SmartHumidity', this)">SMART F1: HUM</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('SmartTemp', this)">SMART F2: TEMP</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('CtrlHumidity', this)">CTRL F1: HUM</button>
+        <button type="button" class="tab-btn" onclick="filterPngGallery('CtrlTemp', this)">CTRL F2: TEMP</button>
+      </div>
+      <div id="pngGridContainer"></div>
+    </div>
+  </div>
+
+  <!-- Cloud & Telegram Settings Modal -->
+  <div id="settingsModal" class="modal">
+    <div style="background:#0f172a; border:1px solid #334155; border-radius:8px; padding:20px; width:90%; max-width:460px; color:#f8fafc;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="margin:0; color:#38bdf8;">CLOUD & TELEGRAM SETTINGS</h3>
+        <button type="button" onclick="closeSettingsModal()" style="background:transparent; color:#94a3b8; border:none; font-size:18px; cursor:pointer;">✕</button>
+      </div>
+      <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Firebase Realtime Database URL</label>
+      <input id="cfgFirebaseUrl" type="text" style="width:100%; padding:8px; margin-bottom:12px; background:#020617; color:#fff; border:1px solid #334155; border-radius:4px; font-family:inherit;" />
+      <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Firebase Auth Secret (Optional)</label>
+      <input id="cfgFirebaseAuth" type="text" style="width:100%; padding:8px; margin-bottom:12px; background:#020617; color:#fff; border:1px solid #334155; border-radius:4px; font-family:inherit;" />
+      <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Telegram Bot Token</label>
+      <input id="cfgTgToken" type="text" style="width:100%; padding:8px; margin-bottom:16px; background:#020617; color:#fff; border:1px solid #334155; border-radius:4px; font-family:inherit;" />
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" onclick="closeSettingsModal()" style="background:#334155; color:#fff; border:none; padding:8px 14px; border-radius:4px; font-family:inherit; cursor:pointer;">CLOSE</button>
+        <button type="button" onclick="saveSettings()" style="background:#16a34a; color:#fff; border:none; padding:8px 16px; border-radius:4px; font-family:inherit; font-weight:bold; cursor:pointer;">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,458 @@
+:root {
+  --bg-dark: #05070a;
+  --panel-bg: #070a0f;
+  --border-color: #1e293b;
+  --cyan-header: #22a6b3;
+  --green-mass: #2ee65b;
+  --cyan-loss: #38bdf8;
+  --yellow-temp: #facc15;
+  --magenta-rh: #e879f9;
+  --white-text: #f8fafc;
+  --muted-text: #94a3b8;
+  --softkey-bg: #2d3748;
+  --softkey-active: #eab308;
+  --exit-blue: #0284c7;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-dark);
+  color: var(--white-text);
+  font-family: 'Consolas', 'Courier New', monospace;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 1. Top Cyan Status Header (36px) */
+.top-header {
+  height: 36px;
+  flex-shrink: 0;
+  background: #11161f;
+  display: grid;
+  grid-template-columns: 52px 390px 1fr 155px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.badge-box {
+  background: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: var(--cyan-loss);
+  font-size: 15px;
+  border-right: 1px solid #334155;
+}
+
+.cyan-banner {
+  background: var(--cyan-header);
+  color: #05070a;
+  font-family: 'Segoe UI', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  letter-spacing: 0.4px;
+}
+
+.sync-banner {
+  background: #0d1117;
+  color: var(--muted-text);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.status-offline {
+  color: #f87171;
+  font-weight: bold;
+}
+
+.status-online {
+  color: var(--green-mass);
+  font-weight: bold;
+}
+
+.clock-box {
+  background: #0d1117;
+  border-left: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 14px;
+  font-size: 19px;
+  font-weight: bold;
+}
+
+/* 2. Experiment Metadata Bar (30px) */
+.meta-bar {
+  height: 30px;
+  flex-shrink: 0;
+  background: #080b10;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.meta-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.meta-bar span.label {
+  color: var(--muted-text);
+}
+
+.meta-bar select {
+  background: #1e293b;
+  color: var(--white-text);
+  border: 1px solid #475569;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-weight: bold;
+  border-radius: 2px;
+}
+
+/* 3. Main 4-Channel Telemetry Monitor Grid (Exact 25% per channel) */
+.monitor-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: calc(100vh - 116px);
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.channel-row {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 74% 26%;
+  border-bottom: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.waveform-box {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg-dark);
+  border-right: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.waveform-box canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.channel-overlay-title {
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  font-size: 13px;
+  font-weight: bold;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 2;
+  background: rgba(5, 7, 10, 0.78);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+.channel-overlay-title small {
+  font-size: 11px;
+  font-weight: normal;
+  opacity: 0.9;
+}
+
+.no-signal-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: rgba(148, 163, 184, 0.45);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.readout-box {
+  min-height: 0;
+  background: var(--panel-bg);
+  padding: 4px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.readout-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.readout-top small {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.readout-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+}
+
+.big-number {
+  font-size: clamp(28px, 3.8vw, 52px);
+  font-weight: bold;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.limits-stack {
+  text-align: right;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.25;
+}
+
+/* 4. Bottom Soft-Key Controls (50px) */
+.softkeys-bar {
+  height: 50px;
+  flex-shrink: 0;
+  background: #0b0f17;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  padding: 4px;
+}
+
+.softkey {
+  background: var(--softkey-bg);
+  color: #f1f5f9;
+  border: 1px solid #475569;
+  border-radius: 2px;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.15s;
+  padding: 0 4px;
+}
+
+.softkey:hover {
+  background: #3b475c;
+}
+
+.softkey.active {
+  background: var(--softkey-active);
+  color: #05070a;
+  border-color: #fef08a;
+}
+
+.softkey.png-key {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #2dd4bf;
+}
+
+.softkey.demo-key {
+  background: #4338ca;
+  color: #ffffff;
+  border-color: #818cf8;
+}
+
+.softkey.demo-key.running {
+  background: #16a34a;
+  border-color: #4ade80;
+}
+
+.softkey.blue-key {
+  background: var(--exit-blue);
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal-card {
+  background: #0f172a;
+  border: 1px solid #334155;
+  width: min(1120px, 95vw);
+  max-height: 90vh;
+  padding: 18px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #1e293b;
+  padding-bottom: 8px;
+}
+
+.modal-header h2 {
+  color: var(--cyan-header);
+  font-size: 17px;
+}
+
+.gallery-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tab-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--cyan-header);
+  color: #05070a;
+  border-color: var(--cyan-header);
+}
+
+.png-grid {
+  overflow-y: auto;
+  max-height: 62vh;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.png-card {
+  background: #05070a;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.png-card img {
+  width: 100%;
+  height: auto;
+  border: 1px solid #1e293b;
+  display: block;
+}
+
+.png-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted-text);
+}
+
+.mini-btn {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  background: #334155;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.form-group input {
+  background: #05070a;
+  border: 1px solid #475569;
+  color: var(--white-text);
+  padding: 8px 10px;
+  font-family: inherit;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modal-btn {
+  padding: 8px 14px;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: white;
+}
+
+.modal-btn.primary {
+  background: var(--cyan-header);
+  color: #05070a;
+  border-color: var(--cyan-header);
+}
+
+.modal-btn.green {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #22c55e;
+}
